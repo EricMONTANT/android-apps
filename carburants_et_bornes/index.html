@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Prix Carburants — stations proches</title>
@@ -62,7 +64,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:0 14px 24px}
 </head>
 <body>
 <header>
-  <h1>⛽ Carburants &amp; ⚡ bornes <small>v2.2</small></h1>
+  <h1>⛽ Carburants &amp; ⚡ bornes <small>v2.3</small></h1>
   <div class="seg" id="modebox" role="group" aria-label="Mode" style="margin-bottom:8px"><button data-m="fuel" style="flex:1">⛽ Carburants</button><button data-m="ev" style="flex:1">⚡ Bornes électriques</button></div>
   <div class="chips" id="fuels" role="group" aria-label="Carburant"></div>
   <div class="row">
@@ -472,6 +474,7 @@ renderSort();
 $("radius").onchange=function(){if(state.pos)run()};
 renderMode();
 renderChips();
+if("serviceWorker" in navigator&&location.protocol==="https:"){try{navigator.serviceWorker.register("sw.js").catch(function(){})}catch(e){}}
 })();
 </script>
 </body>
