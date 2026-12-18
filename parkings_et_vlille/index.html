@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lille en direct · parkings et V'Lille</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Public+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#EEF2F7; --ink:#14213D; --muted:#5B6782; --line:#D5DCE7; --card:#FFFFFF;
+    --sign:#1D4E9E; --sign-ink:#FFFFFF;
+    --panel:#0E1726; --led-green:#4BE38A; --led-amber:#FFB43B; --led-red:#FF5A5F; --led-off:#2A3448;
+    --font:"Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --led:"Doto", "Courier New", monospace;
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0B1220; --ink:#E7ECF5; --muted:#93A0B8; --line:#22304A; --card:#121B2C;
+      --sign:#2D63BE; --panel:#060B14; --led-off:#1C2538;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0B1220; --ink:#E7ECF5; --muted:#93A0B8; --line:#22304A; --card:#121B2C;
+    --sign:#2D63BE; --panel:#060B14; --led-off:#1C2538;
+  }
+  *,*::before,*::after{box-sizing:inherit}
+  html{scroll-padding-top:env(safe-area-inset-top,0px)}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+
+  header{display:flex;gap:14px;align-items:center;margin-bottom:18px}
+  .p-sign{flex:none;width:58px;height:58px;border-radius:10px;background:var(--sign);color:var(--sign-ink);
+    display:grid;place-items:center;font-weight:800;font-size:40px;line-height:1;border:3px solid #fff;outline:2px solid var(--sign)}
+  h1{margin:0;font-size:1.6rem;font-weight:800;letter-spacing:-.01em;line-height:1.1}
+  .sub{margin:2px 0 0;color:var(--muted);font-size:.9rem}
+
+  /* Le panneau lumineux : seul élément "fort" de la page */
+  .board{background:var(--panel);border-radius:14px;padding:18px 20px;color:#fff;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .board .lbl{font-size:.85rem;color:#9FB0CC}
+  .board .big{font-family:var(--led);font-weight:900;font-size:clamp(3rem,13vw,5.2rem);line-height:.9;color:var(--led-green);text-shadow:0 0 14px rgba(75,227,138,.35)}
+  .board .side{text-align:right;font-size:.85rem;color:#9FB0CC}
+  .board .side b{display:block;color:#fff;font-weight:600;font-size:.95rem}
+
+  .controls{display:grid;gap:10px;margin-bottom:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input[type=search]{flex:1 1 220px;min-width:0;font:inherit;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  select,button{font:inherit;font-size:.92rem;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  button.primary{background:var(--sign);border-color:var(--sign);color:#fff;font-weight:600}
+  button:disabled{opacity:.55;cursor:default}
+  :focus-visible{outline:3px solid var(--led-amber);outline-offset:2px}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+  .chip{flex:none;padding:6px 12px;border-radius:999px;font-size:.88rem}
+  .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  label.tog{display:flex;align-items:center;gap:6px;font-size:.92rem;color:var(--muted)}
+
+  .status{font-size:.85rem;color:var(--muted);margin:4px 0 10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .err{background:color-mix(in srgb,var(--led-red) 12%,var(--card));border:1px solid color-mix(in srgb,var(--led-red) 45%,transparent);color:var(--ink);padding:14px 16px;border-radius:12px;margin-bottom:12px;font-size:.92rem}
+  .err code{font-size:.82rem;word-break:break-all}
+
+  ul.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .pk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 16px;display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center}
+  .pk h2{margin:0;font-size:1.02rem;font-weight:600;line-height:1.25}
+  .pk .meta{margin:2px 0 0;color:var(--muted);font-size:.84rem}
+  .pk .meta a{color:inherit}
+  .counter{background:var(--panel);border-radius:8px;padding:6px 10px;text-align:right;min-width:92px}
+  .counter .n{font-family:var(--led);font-weight:900;font-size:2rem;line-height:1;display:block}
+  .counter .of{font-size:.72rem;color:#8E9DB8}
+  .n.ok{color:var(--led-green)} .n.low{color:var(--led-amber)} .n.full{color:var(--led-red)} .n.na{color:#6F7C95}
+  .bar{grid-column:1 / -1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px}
+  .closed{opacity:.6}
+  .tag{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 7px;border-radius:5px;margin-left:6px;vertical-align:1px;background:var(--line);color:var(--ink)}
+  .empty{text-align:center;color:var(--muted);padding:36px 12px}
+  footer{margin-top:26px;color:var(--muted);font-size:.8rem}
+  footer a{color:inherit}
+  @media (prefers-reduced-motion:no-preference){ .bar i{transition:width .5s ease} }
+
+  [hidden]{display:none!important}
+  .tabs{display:flex;gap:6px;margin:0 0 16px;border-bottom:1px solid var(--line)}
+  .tab{flex:1;font:inherit;font-weight:600;font-size:1rem;padding:12px 8px;border:0;border-bottom:4px solid transparent;border-radius:10px 10px 0 0;background:transparent;color:var(--muted);cursor:pointer;margin-bottom:-1px}
+  .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--sign)}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);padding:4px;border-radius:12px}
+  .seg button{border:0;background:transparent;border-radius:9px;font-weight:600;padding:11px 8px;color:var(--muted)}
+  .seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  :root{--bad:#B3261E}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bad:#FF8A8F}}
+  :root[data-theme="dark"]{--bad:#FF8A8F}
+  .where{margin:0 0 14px;display:grid;gap:6px}
+  .locform{flex:1 1 220px;display:flex;gap:6px;min-width:0}
+  .locform input{flex:1 1 auto}
+  .locstate{font-size:.85rem;color:var(--muted)}
+  .locstate.bad{color:var(--bad);font-weight:600}
+  .locstate button{padding:3px 10px;font-size:.82rem;margin-left:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="p-sign" id="psign" aria-hidden="true">P</div>
+    <div>
+      <h1 id="h1">Parkings de Lille</h1>
+      <p class="sub" id="sub">Places libres en direct, d'après la Métropole Européenne de Lille</p>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Choisir un service">
+    <button class="tab" role="tab" id="tab-parkings" data-tab="parkings" aria-selected="true" aria-controls="panel-parkings">Parkings</button>
+    <button class="tab" role="tab" id="tab-velos" data-tab="velos" aria-selected="false" aria-controls="panel-velos">V'Lille</button>
+  </div>
+
+  <div class="where">
+    <div class="row">
+      <button type="button" id="locMe" class="primary">Autour de moi</button>
+      <form id="locForm" class="locform" role="search">
+        <input type="search" id="locQ" placeholder="Ou une adresse : 12 rue Faidherbe, Lille" aria-label="Partir d'une adresse" autocomplete="off">
+        <button type="submit">OK</button>
+      </form>
+    </div>
+    <div class="locstate" id="locState" aria-live="polite"><span id="locText"></span><button type="button" id="locClear" hidden>Effacer</button></div>
+  </div>
+
+  <div id="panel-parkings" role="tabpanel" aria-labelledby="tab-parkings">
+
+  <section class="board" aria-live="polite">
+    <div>
+      <div class="lbl" id="boardLbl">Places libres dans la sélection</div>
+      <div class="big" id="total">----</div>
+    </div>
+    <div class="side">
+      <b id="countPk">–</b>
+      <span id="updated">Chargement…</span>
+    </div>
+  </section>
+
+  <div class="controls">
+    <div class="row">
+      <input type="search" id="q" placeholder="Rechercher un parking ou une rue" aria-label="Rechercher">
+      <select id="sort" aria-label="Trier">
+        <option value="free">Plus de places libres</option>
+        <option value="name">Nom</option>
+        <option value="dist">Distance</option>
+      </select>
+      <button id="refresh" class="primary">Actualiser</button>
+    </div>
+    <div class="chips" id="cities" role="group" aria-label="Filtrer par commune"></div>
+    <div class="row">
+      <label class="tog"><input type="checkbox" id="openOnly" checked> Ouverts uniquement</label>
+      <label class="tog"><input type="checkbox" id="auto" checked> Actualisation auto (1 min)</label>
+    </div>
+  </div>
+
+  <div id="error"></div>
+  <div class="status"><span id="statusL"></span><span id="statusR"></span></div>
+  <ul class="list" id="list"></ul>
+
+  </div><!-- /panel-parkings -->
+
+  <div id="panel-velos" role="tabpanel" aria-labelledby="tab-velos" hidden>
+    <section class="board" aria-live="polite">
+      <div>
+        <div class="lbl" id="vBoardLbl">Vélos disponibles</div>
+        <div class="big" id="vTotal">----</div>
+      </div>
+      <div class="side">
+        <b id="vCount">–</b>
+        <span id="vUpdated">Chargement…</span>
+      </div>
+    </section>
+
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Que voulez-vous faire ?">
+        <button type="button" data-mode="bikes" aria-pressed="true">Prendre un vélo</button>
+        <button type="button" data-mode="docks" aria-pressed="false">Poser un vélo</button>
+      </div>
+      <div class="row">
+        <input type="search" id="vQ" placeholder="Rechercher une station ou une rue" aria-label="Rechercher une station">
+        <select id="vSort" aria-label="Trier">
+          <option value="free">Plus de vélos</option>
+          <option value="name">Nom</option>
+          <option value="dist">Distance</option>
+        </select>
+        <button id="vRefresh" class="primary">Actualiser</button>
+      </div>
+      <div class="chips" id="vCities" role="group" aria-label="Filtrer par commune"></div>
+      <div class="row">
+        <label class="tog"><input type="checkbox" id="vOpenOnly" checked> En service uniquement</label>
+        <label class="tog"><input type="checkbox" id="vAuto" checked> Actualisation auto (1 min)</label>
+      </div>
+    </div>
+
+    <div id="vError"></div>
+    <div class="status"><span id="vStatusL"></span><span id="vStatusR"></span></div>
+    <ul class="list" id="vList"></ul>
+  </div>
+
+  <footer id="footer">
+    Source : <a href="https://data.lillemetropole.fr/catalogue/dataset/disponibilite-parkings" target="_blank" rel="noopener">dataMEL, Disponibilité temps réel des parkings</a> (Licence Ouverte 2.0). La MEL rafraîchit ces données toutes les 5 minutes ; certains parkings n'ont pas encore de comptage.
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const txt = $("locText"), clr = $("locClear"), box = $("locState"), me = $("locMe"), form = $("locForm"), q = $("locQ");
+  const FALLBACK = "Aucune position : touchez « Autour de moi » ou saisissez une adresse.";
+  const say = (msg, bad) => { txt.textContent = msg; box.classList.toggle("bad", !!bad); };
+  function set(pos) {
+    window.LillePos = pos;
+    clr.hidden = !pos;
+    say(pos ? "Distances calculées depuis : " + pos.label : FALLBACK, false);
+    window.dispatchEvent(new Event("lillepos"));
+  }
+  function locate() {
+    if (!navigator.geolocation) { say("La géolocalisation n'est pas disponible ici. Saisissez une adresse.", true); q.focus(); return; }
+    me.disabled = true; say("Localisation en cours…", false);
+    navigator.geolocation.getCurrentPosition(
+      p => { me.disabled = false; set({ lat: p.coords.latitude, lon: p.coords.longitude, label: "votre position" }); },
+      err => {
+        me.disabled = false;
+        say(err.code === 1 ? "Localisation refusée ou bloquée par le navigateur (fréquent quand la page est ouverte depuis un fichier ou un aperçu). Saisissez une adresse à la place."
+          : err.code === 3 ? "La localisation met trop de temps à répondre. Réessayez ou saisissez une adresse."
+          : "Position introuvable. Saisissez une adresse.", true);
+        q.focus();
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  }
+  async function geocode(text) {
+    say("Recherche de l'adresse…", false);
+    try {
+      const r = await fetch("https://api-adresse.data.gouv.fr/search/?limit=1&lat=50.6292&lon=3.0573&q=" + encodeURIComponent(text));
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const f = ((await r.json()).features || [])[0];
+      if (!f || (f.properties.score || 0) < 0.4) { say("Adresse introuvable. Précisez le numéro, la rue et la commune.", true); return; }
+      const [lon, lat] = f.geometry.coordinates;
+      set({ lat, lon, label: f.properties.label });
+    } catch (e) { say("Recherche d'adresse indisponible (" + e.message + "). Vérifiez votre connexion.", true); }
+  }
+  me.addEventListener("click", locate);
+  form.addEventListener("submit", e => { e.preventDefault(); const t = q.value.trim(); if (t) geocode(t); });
+  clr.addEventListener("click", () => { q.value = ""; set(null); });
+  window.Locate = { me: locate };
+  say(FALLBACK, false);
+})();
+</script>
+<script>
+(() => {
+  const SOURCES = [
+    { name: "opendata.lillemetropole.fr (v2.1)",
+      url: "https://opendata.lillemetropole.fr/api/explore/v2.1/catalog/datasets/disponibilite-parkings/records?limit=100" },
+    { name: "opendata.lillemetropole.fr (v1)",
+      url: "https://opendata.lillemetropole.fr/api/records/1.0/search/?dataset=disponibilite-parkings&rows=100" },
+    { name: "data.lillemetropole.fr (OGC API)",
+      url: "https://data.lillemetropole.fr/data/ogcapi/collections/mobilite_et_transport:parking/items?f=geojson&limit=-1" },
+    { name: "data.lillemetropole.fr (WFS)",
+      url: "https://data.lillemetropole.fr/geoserver/wfs?service=WFS&version=1.0.0&request=GetFeature&typeName=mel_mobilite_et_transport:parking&outputFormat=application/json&srsName=EPSG:4326" }
+  ];
+  const REFRESH_MS = 60000;
+
+  const $ = id => document.getElementById(id);
+  const state = { parkings: [], city: null, pos: null, timer: null, source: null, keys: [] };
+
+  // Champs possibles selon la version du jeu de données
+  const pick = (o, keys) => {
+    for (const k of keys) {
+      const hit = Object.keys(o).find(x => x.toLowerCase() === k);
+      if (hit != null && o[hit] !== null && o[hit] !== "") return o[hit];
+    }
+    return undefined;
+  };
+  const num = v => { if (v === undefined) return null; const n = Number(String(v).replace(",", ".")); return Number.isFinite(n) ? n : null; };
+
+  function normalize(f) {
+    const p = f.properties || f;
+    const name = pick(p, ["libelle","nom","name","lib","nom_parking","nomparking"]) || "Parking sans nom";
+    const city = pick(p, ["ville","commune","nom_commune","city"]) || "";
+    const addr = pick(p, ["adresse","adr","address","adresse_complete"]) || "";
+    const free = num(pick(p, ["nbr_libre","dispo","places_dispo","nb_places_dispo","places_disponibles","disponibilite","nb_dispo","dispo_places","free"]));
+    const max = num(pick(p, ["nbr_total","max","capacite","nb_places","places_max","capacity","nb_places_max","total"]));
+    const etatRaw = (String(pick(p, ["etat","statut","status","state"]) || "") + " " + String(pick(p, ["txt_aff"]) || "")).toUpperCase();
+    const closed = /FERM|CLOS/.test(etatRaw);
+    const full = /COMPLET|FULL/.test(etatRaw);
+    const date = pick(p, ["dtdate","datemaj","date_maj","last_update","horodatage","date_mise_a_jour","dateheure"]);
+    let lat = null, lon = null;
+    const gp = p.geo_point_2d;
+    if (p.latitude != null && p.longitude != null) { lat = Number(p.latitude); lon = Number(p.longitude); }
+    else if (gp && gp.lat != null) { lat = Number(gp.lat); lon = Number(gp.lon); }
+    else if (Array.isArray(gp) && gp.length === 2) { [lat, lon] = gp.map(Number); }
+    else {
+      let g = f.geometry || p.geometry;
+      if (g && g.geometry) g = g.geometry;
+      if (g && Array.isArray(g.coordinates)) {
+        const c = g.type === "Point" ? g.coordinates : g.coordinates.flat(3).slice(0, 2);
+        [lon, lat] = c;
+        if (Math.abs(lon) > 40 && Math.abs(lat) < 40) [lat, lon] = [lon, lat];
+      }
+    }
+    return { name: String(name), city: String(city), addr: String(addr), free, max, etat: etatRaw, closed, full, date, lat, lon };
+  }
+
+  async function fetchData() {
+    const errors = [];
+    for (const s of SOURCES) {
+      try {
+        const r = await fetch(s.url, { headers: { Accept: "application/geo+json, application/json" }, cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const j = await r.json();
+        const feats = j.results || (j.records && j.records.map(r => ({ ...r.fields, geometry: r.geometry }))) || j.features || j.items || (Array.isArray(j) ? j : null);
+        if (!feats || !feats.length) throw new Error("réponse vide");
+        state.keys = Object.keys(feats[0].properties || feats[0]);
+        return { source: s.name, items: feats.map(normalize) };
+      } catch (e) { errors.push(s.name + " : " + e.message); }
+    }
+    throw new Error(errors.join(" · "));
+  }
+
+  async function load() {
+    $("refresh").disabled = true;
+    $("statusR").textContent = "Mise à jour…";
+    try {
+      const { source, items } = await fetchData();
+      state.parkings = items; state.source = source;
+      $("error").innerHTML = "";
+      const cities = [...new Set(items.map(p => p.city).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
+      if (state.city === null) state.city = cities.find(c => c.toUpperCase() === "LILLE") || "";
+      renderCities(cities);
+      const now = new Date();
+      $("updated").textContent = "Relevé à " + now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      if (items.every(p => p.free === null)) {
+        $("error").innerHTML = `<div class="err">Les données arrivent, mais le nombre de places libres n'a pas été reconnu. Champs reçus : <code>${esc(state.keys.join(", "))}</code></div>`;
+      }
+      render();
+    } catch (e) {
+      $("error").innerHTML = `<div class="err"><b>Impossible de joindre dataMEL.</b> Touchez « Actualiser ». Si l'erreur persiste, ouvrez ce fichier dans un vrai navigateur (Chrome, Safari, Firefox) : l'aperçu intégré à une appli bloque les requêtes réseau.<br><small>Détail : ${esc(e.message)}</small></div>`;
+      $("updated").textContent = "Dernier relevé indisponible";
+    } finally {
+      $("refresh").disabled = false;
+      $("statusR").textContent = state.source ? "Source : " + state.source : "";
+    }
+  }
+
+  function renderCities(cities) {
+    const box = $("cities");
+    const all = ["", ...cities];
+    box.innerHTML = all.map(c => `<button class="chip" data-c="${esc(c)}" aria-pressed="${c === state.city}">${c ? esc(title(c)) : "Toute la métropole"}</button>`).join("");
+    box.querySelectorAll("button").forEach(b => b.onclick = () => { state.city = b.dataset.c; renderCities(cities); render(); });
+  }
+
+  function dist(p) {
+    const pos = state.pos || window.LillePos;
+    if (!pos || p.lat == null) return null;
+    const R = 6371, toR = x => x * Math.PI / 180;
+    const dLat = toR(p.lat - pos.lat), dLon = toR(p.lon - pos.lon);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toR(pos.lat)) * Math.cos(toR(p.lat)) * Math.sin(dLon/2)**2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+
+  function render() {
+    const q = $("q").value.trim().toLowerCase();
+    const openOnly = $("openOnly").checked;
+    const sort = $("sort").value;
+    let rows = state.parkings.filter(p =>
+      (!state.city || p.city === state.city) &&
+      (!openOnly || !p.closed) &&
+      (!q || (p.name + " " + p.addr + " " + p.city).toLowerCase().includes(q))
+    );
+    rows.forEach(p => p._d = dist(p));
+    rows.sort((a, b) => {
+      if (sort === "name") return a.name.localeCompare(b.name, "fr");
+      if (sort === "dist") return (a._d ?? 1e9) - (b._d ?? 1e9);
+      return (b.free ?? -1) - (a.free ?? -1);
+    });
+
+    const total = rows.reduce((s, p) => s + (p.closed ? 0 : (p.free || 0)), 0);
+    $("total").textContent = state.parkings.length ? total.toLocaleString("fr-FR") : "----";
+    $("boardLbl").textContent = "Places libres" + (state.city ? " à " + title(state.city) : " dans la métropole");
+    $("countPk").textContent = rows.length + (rows.length > 1 ? " parkings" : " parking");
+    $("statusL").textContent = q ? `Résultats pour « ${$("q").value.trim()} »` : "";
+
+    if (!rows.length) {
+      $("list").innerHTML = state.parkings.length ? `<li class="empty">Aucun parking ne correspond. Essayez une autre commune ou effacez la recherche.</li>` : "";
+      return;
+    }
+
+    $("list").innerHTML = rows.map(p => {
+      const ratio = p.free != null && p.max ? Math.max(0, Math.min(1, p.free / p.max)) : null;
+      let cls = "na";
+      if (p.closed || p.full || p.free === 0) cls = "full";
+      else if (p.free != null) cls = (ratio != null ? ratio < 0.1 : p.free < 20) ? "low" : "ok";
+      const color = { ok: "var(--led-green)", low: "var(--led-amber)", full: "var(--led-red)", na: "var(--line)" }[cls];
+      const shown = p.closed ? "FERMÉ" : p.free == null ? "--" : p.free;
+      const occ = ratio != null ? Math.round((1 - ratio) * 100) : null;
+      const maps = p.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}` : null;
+      const metaBits = [p.addr && title(p.addr), !state.city && p.city && title(p.city), p._d != null && fmtDist(p._d)].filter(Boolean);
+      return `<li class="pk ${p.closed ? "closed" : ""}">
+        <div>
+          <h2>${esc(title(p.name))}${p.closed ? '<span class="tag">Fermé</span>' : p.full ? '<span class="tag">Complet</span>' : ""}</h2>
+          <p class="meta">${esc(metaBits.join(", "))}${maps ? ` · <a href="${maps}" target="_blank" rel="noopener">Itinéraire</a>` : ""}</p>
+        </div>
+        <div class="counter" aria-label="${p.free == null ? "Places libres inconnues" : p.free + " places libres"}${p.max ? " sur " + p.max : ""}">
+          <span class="n ${cls}" style="${shown === "FERMÉ" ? "font-size:1.1rem" : ""}">${shown}</span>
+          <span class="of">${p.max ? "sur " + p.max.toLocaleString("fr-FR") : p.free == null ? "pas de comptage" : "places libres"}</span>
+        </div>
+        ${ratio != null ? `<div class="bar" title="Occupé à ${occ} %"><i style="width:${occ}%;background:${color}"></i></div>` : ""}
+      </li>`;
+    }).join("");
+  }
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const title = s => /[a-zàâéèêîôûç]/.test(s) ? s : s.toLowerCase().replace(/(^|[\s\-'’(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  const fmtDist = d => d < 1 ? Math.round(d * 1000) + " m" : d.toFixed(1).replace(".", ",") + " km";
+
+  function schedule() {
+    clearInterval(state.timer);
+    if ($("auto").checked) state.timer = setInterval(load, REFRESH_MS);
+  }
+
+  $("q").addEventListener("input", render);
+  $("openOnly").addEventListener("change", render);
+  $("refresh").addEventListener("click", load);
+  $("auto").addEventListener("change", schedule);
+  window.addEventListener("lillepos", () => { $("sort").value = window.LillePos ? "dist" : "free"; render(); });
+  $("sort").addEventListener("change", () => {
+    if ($("sort").value === "dist" && !window.LillePos) { window.Locate.me(); $("sort").value = "free"; }
+    render();
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && $("auto").checked) load(); });
+
+  load(); schedule();
+})();
+</script>
+<script>
+(() => {
+  const SOURCES = [
+    { name: "dataMEL (OGC API)", kind: "geo",
+      url: "https://data.lillemetropole.fr/geoserver/ogc/features/v1/collections/dsp_ilevia:vlille_temps_reel/items?f=application%2Fjson&limit=1000" },
+    { name: "dataMEL (WFS)", kind: "geo",
+      url: "https://data.lillemetropole.fr/geoserver/wfs?SERVICE=WFS&REQUEST=GetFeature&VERSION=2.0.0&TYPENAMES=dsp_ilevia%3Avlille_temps_reel&OUTPUTFORMAT=application%2Fgeo%2Bjson&SRSNAME=EPSG%3A4326" },
+    { name: "ilévia (GBFS)", kind: "gbfs", url: "https://media.ilevia.fr/opendata/gbfs.json" }
+  ];
+  const REFRESH_MS = 60000;
+
+  const $ = id => document.getElementById(id);
+  const state = { stations: [], city: null, mode: "bikes", timer: null, source: null, keys: [], started: false, last: 0 };
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const title = s => /[a-zàâéèêîôûç]/.test(s) ? s : s.toLowerCase().replace(/(^|[\s\-'’(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  const fmtDist = d => d < 1 ? Math.round(d * 1000) + " m" : d.toFixed(1).replace(".", ",") + " km";
+  const pl = (n, w) => n + " " + w + (n > 1 ? "s" : "");
+  const num = v => { if (v === undefined || v === null || v === "") return null; const n = Number(String(v).replace(",", ".")); return Number.isFinite(n) ? n : null; };
+  const pk = (o, keys) => {
+    for (const k of keys) {
+      const hit = Object.keys(o).find(x => x.toLowerCase() === k);
+      if (hit != null && o[hit] !== null && o[hit] !== "") return o[hit];
+    }
+    return undefined;
+  };
+  const fuzzy = (o, re, not) => {
+    for (const k of Object.keys(o)) if (re.test(k) && !(not && not.test(k)) && num(o[k]) !== null) return num(o[k]);
+    return null;
+  };
+  const isOff = v => v === false || v === 0 || v === "0" || String(v).toLowerCase() === "false";
+
+  async function getJSON(url) {
+    const r = await fetch(url, { headers: { Accept: "application/geo+json, application/json" }, cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }
+
+  // --- Source GeoServer (GeoJSON) : noms de champs reconnus de façon souple
+  function normGeo(f) {
+    const p = f.properties || f;
+    const name = pk(p, ["nom","name","libelle","nom_station","station","lib"]) || "Station sans nom";
+    const addr = pk(p, ["adresse","address","adr"]) || "";
+    const city = pk(p, ["commune","ville","nom_commune","city"]) || "";
+    let bikes = num(pk(p, ["nb_velos_dispo","nbvelosdispo","velos_dispo","nbr_velos_dispo","nb_velos","nbr_velos","velos","num_bikes_available","bikes"]));
+    let docks = num(pk(p, ["nb_places_dispo","nbplacesdispo","places_dispo","nbr_places_dispo","nb_places","nbr_places","places","num_docks_available","docks"]));
+    if (bikes === null) bikes = fuzzy(p, /(velo|bike)/i, /(elec|total|capac)/i);
+    if (docks === null) docks = fuzzy(p, /(place|borne|dock)/i, /(total|capac)/i);
+    let cap = num(pk(p, ["nb_total","nbr_total","capacite","capacity","total"]));
+    if (cap === null && bikes !== null && docks !== null) cap = bikes + docks;
+    const etat = [pk(p, ["etat","statut","status","etat_station"]), pk(p, ["etat_connexion","etatconnexion","connexion"])].filter(Boolean).join(" ").toUpperCase();
+    const closed = /HORS|FERM|INACTIF/.test(etat);
+    const offline = /DISCONNECTED|DECONNECT/.test(etat);
+    let lat = num(p.latitude), lon = num(p.longitude);
+    if (lat === null || lon === null) {
+      const g = f.geometry;
+      if (g && Array.isArray(g.coordinates)) {
+        const c = g.type === "Point" ? g.coordinates : g.coordinates.flat(3).slice(0, 2);
+        [lon, lat] = c;
+        if (Math.abs(lon) > 40 && Math.abs(lat) < 40) [lat, lon] = [lon, lat];
+        if (Math.abs(lat) > 90) { lat = null; lon = null; }
+      }
+    }
+    return { name: String(name), addr: String(addr), city: String(city), bikes, docks, ebikes: null, cap, closed, offline,
+             canRent: !closed, canReturn: !closed, lat, lon };
+  }
+
+  async function fromGeo(url) {
+    const j = await getJSON(url);
+    const feats = j.features || j.items || (Array.isArray(j) ? j : null);
+    if (!feats || !feats.length) throw new Error("réponse vide");
+    state.keys = Object.keys(feats[0].properties || feats[0]);
+    return feats.map(normGeo);
+  }
+
+  // --- Source GBFS (norme des vélos en libre-service)
+  async function fromGbfs(root) {
+    const g = await getJSON(root);
+    const d = g.data || {};
+    const lang = d.fr || d.en || Object.values(d)[0] || {};
+    const feeds = lang.feeds || [];
+    const url = n => (feeds.find(f => f.name === n) || {}).url;
+    if (!url("station_information") || !url("station_status")) throw new Error("flux GBFS introuvable");
+    const [info, status] = await Promise.all([getJSON(url("station_information")), getJSON(url("station_status"))]);
+    const types = {};
+    try { if (url("vehicle_types")) (((await getJSON(url("vehicle_types"))).data || {}).vehicle_types || []).forEach(t => { types[t.vehicle_type_id] = t; }); } catch (e) {}
+    const st = new Map(((status.data || {}).stations || []).map(x => [String(x.station_id), x]));
+    const list = (info.data || {}).stations || [];
+    if (!list.length) throw new Error("réponse vide");
+    state.keys = Object.keys(list[0]).concat(Object.keys([...st.values()][0] || {}));
+    return list.map(i => {
+      const s = st.get(String(i.station_id)) || {};
+      const installed = !isOff(s.is_installed), renting = !isOff(s.is_renting), returning = !isOff(s.is_returning);
+      const canRent = installed && renting, canReturn = installed && returning;
+      let ebikes = num(s.num_ebikes_available);
+      if (ebikes === null && Array.isArray(s.vehicle_types_available) && Object.keys(types).length) {
+        ebikes = s.vehicle_types_available.reduce((a, v) => a + (/^electric/.test((types[v.vehicle_type_id] || {}).propulsion_type || "") ? (num(v.count) || 0) : 0), 0);
+      }
+      const bikes = num(s.num_bikes_available), docks = num(s.num_docks_available);
+      let cap = num(i.capacity);
+      if (!cap && bikes !== null && docks !== null) cap = bikes + docks;
+      return { name: String(i.name || "Station sans nom"), addr: String(i.address || ""), city: "", bikes, docks, ebikes, cap,
+               closed: !canRent && !canReturn, offline: false, canRent, canReturn, lat: num(i.lat), lon: num(i.lon) };
+    });
+  }
+
+  async function fetchStations() {
+    const errors = [];
+    for (const s of SOURCES) {
+      try {
+        const items = s.kind === "gbfs" ? await fromGbfs(s.url) : await fromGeo(s.url);
+        return { source: s.name, items };
+      } catch (e) { errors.push(s.name + " : " + e.message); }
+    }
+    throw new Error(errors.join(" · "));
+  }
+
+  async function load() {
+    $("vRefresh").disabled = true;
+    $("vStatusR").textContent = "Mise à jour…";
+    try {
+      const { source, items } = await fetchStations();
+      state.stations = items; state.source = source; state.last = Date.now();
+      $("vError").innerHTML = "";
+      const cities = [...new Set(items.map(s => s.city).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+      if (state.city === null) state.city = cities.find(c => c.toUpperCase() === "LILLE") || "";
+      if (state.city && !cities.includes(state.city)) state.city = "";
+      renderCities(cities);
+      $("vUpdated").textContent = "Relevé à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      if (items.every(s => s.bikes === null && s.docks === null)) {
+        $("vError").innerHTML = `<div class="err">Les données arrivent, mais le nombre de vélos et de places n'a pas été reconnu. Champs reçus : <code>${esc(state.keys.join(", "))}</code></div>`;
+      }
+      render();
+    } catch (e) {
+      $("vError").innerHTML = `<div class="err"><b>Impossible de joindre les données V'Lille.</b> Touchez « Actualiser ». Si l'erreur persiste, ouvrez ce fichier dans un vrai navigateur (Chrome, Safari, Firefox) : l'aperçu intégré à une appli bloque les requêtes réseau.<br><small>Détail : ${esc(e.message)}</small></div>`;
+      $("vUpdated").textContent = "Dernier relevé indisponible";
+    } finally {
+      $("vRefresh").disabled = false;
+      $("vStatusR").textContent = state.source ? "Source : " + state.source : "";
+    }
+  }
+
+  function renderCities(cities) {
+    const box = $("vCities");
+    box.hidden = !cities.length;
+    box.innerHTML = ["", ...cities].map(c => `<button class="chip" data-c="${esc(c)}" aria-pressed="${c === state.city}">${c ? esc(title(c)) : "Toute la métropole"}</button>`).join("");
+    box.querySelectorAll("button").forEach(b => b.onclick = () => { state.city = b.dataset.c; renderCities(cities); render(); });
+  }
+
+  function dist(p) {
+    const pos = window.LillePos;
+    if (!pos || p.lat == null) return null;
+    const R = 6371, toR = x => x * Math.PI / 180;
+    const dLat = toR(p.lat - pos.lat), dLon = toR(p.lon - pos.lon);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toR(pos.lat)) * Math.cos(toR(p.lat)) * Math.sin(dLon/2)**2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+
+  function render() {
+    const mode = state.mode, key = mode === "bikes" ? "bikes" : "docks", can = mode === "bikes" ? "canRent" : "canReturn";
+    const q = $("vQ").value.trim().toLowerCase(), sort = $("vSort").value;
+    const rows = state.stations.filter(s =>
+      (!state.city || s.city === state.city) &&
+      (!$("vOpenOnly").checked || !s.closed) &&
+      (!q || (s.name + " " + s.addr + " " + s.city).toLowerCase().includes(q))
+    );
+    rows.forEach(s => { s._d = dist(s); });
+    rows.sort((a, b) => {
+      if (sort === "name") return a.name.localeCompare(b.name, "fr", { numeric: true });
+      if (sort === "dist") return (a._d ?? 1e9) - (b._d ?? 1e9);
+      return (b[key] ?? -1) - (a[key] ?? -1);
+    });
+
+    const total = rows.reduce((t, s) => t + (s[can] ? (s[key] || 0) : 0), 0);
+    $("vTotal").textContent = state.stations.length ? total.toLocaleString("fr-FR") : "----";
+    $("vBoardLbl").textContent = (mode === "bikes" ? "Vélos disponibles" : "Places libres pour déposer") + (state.city ? " à " + title(state.city) : " dans la métropole");
+    $("vCount").textContent = pl(rows.length, "station");
+    $("vStatusL").textContent = q ? `Résultats pour « ${$("vQ").value.trim()} »` : "";
+
+    if (!rows.length) {
+      $("vList").innerHTML = state.stations.length ? `<li class="empty">Aucune station ne correspond. Essayez une autre commune ou effacez la recherche.</li>` : "";
+      return;
+    }
+
+    $("vList").innerHTML = rows.map(s => {
+      const n = s[key], ok = s[can];
+      let cls = "na";
+      if (s.closed || !ok) cls = "full";
+      else if (n !== null) cls = n === 0 ? "full" : n <= 3 ? "low" : "ok";
+      const color = { ok: "var(--led-green)", low: "var(--led-amber)", full: "var(--led-red)", na: "var(--line)" }[cls];
+      const shown = s.closed ? "HS" : !ok ? "–" : n === null ? "--" : n;
+      const of = s.closed ? "hors service" : !ok ? (mode === "bikes" ? "retrait impossible" : "dépôt impossible")
+               : mode === "bikes" ? (n === 1 ? "vélo" : "vélos") : (n === 1 ? "place libre" : "places libres");
+      const pct = n !== null && s.cap ? Math.max(0, Math.min(100, Math.round(100 * n / s.cap))) : null;
+      const second = mode === "bikes"
+        ? [s.docks !== null && pl(s.docks, "place") + (s.docks > 1 ? " libres" : " libre"), s.ebikes ? pl(s.ebikes, "électrique") : null]
+        : [s.bikes !== null && pl(s.bikes, "vélo") + " en station"];
+      const bits = [s.addr && title(s.addr), !state.city && s.city && title(s.city), s._d != null && fmtDist(s._d), ...second].filter(Boolean);
+      const maps = s.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=${mode === "bikes" ? "walking" : "bicycling"}` : null;
+      const tag = s.closed ? "Hors service" : s.offline ? "Hors ligne" : !ok ? (mode === "bikes" ? "Retrait impossible" : "Dépôt impossible") : "";
+      return `<li class="pk ${s.closed ? "closed" : ""}">
+        <div>
+          <h2>${esc(title(s.name))}${tag ? `<span class="tag">${tag}</span>` : ""}</h2>
+          <p class="meta">${esc(bits.join(" · "))}${maps ? ` · <a href="${maps}" target="_blank" rel="noopener">Itinéraire</a>` : ""}</p>
+        </div>
+        <div class="counter" aria-label="${n === null ? "Information indisponible" : n + (mode === "bikes" ? " vélos disponibles" : " places libres")}">
+          <span class="n ${cls}" ${s.closed ? 'style="font-size:1.4rem"' : ""}>${shown}</span>
+          <span class="of">${of}</span>
+        </div>
+        ${pct !== null ? `<div class="bar" title="${n} sur ${s.cap}"><i style="width:${pct}%;background:${color}"></i></div>` : ""}
+      </li>`;
+    }).join("");
+  }
+
+  function setMode(m) {
+    state.mode = m;
+    document.querySelectorAll("#panel-velos .seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+    $("vSort").options[0].textContent = m === "bikes" ? "Plus de vélos" : "Plus de places";
+    render();
+  }
+
+  function schedule() {
+    clearInterval(state.timer);
+    if ($("vAuto").checked) state.timer = setInterval(() => { if (!$("panel-velos").hidden) load(); }, REFRESH_MS);
+  }
+
+  document.querySelectorAll("#panel-velos .seg button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  $("vQ").addEventListener("input", render);
+  $("vOpenOnly").addEventListener("change", render);
+  $("vRefresh").addEventListener("click", load);
+  $("vAuto").addEventListener("change", schedule);
+  window.addEventListener("lillepos", () => { $("vSort").value = window.LillePos ? "dist" : "free"; render(); });
+  $("vSort").addEventListener("change", () => {
+    if ($("vSort").value === "dist" && !window.LillePos) { window.Locate.me(); $("vSort").value = "free"; }
+    render();
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("panel-velos").hidden && $("vAuto").checked) load(); });
+
+  window.VLille = {
+    ensure() {
+      if (!state.started) { state.started = true; load(); schedule(); }
+      else if (Date.now() - state.last > REFRESH_MS) load();
+    }
+  };
+})();
+
+// --- Onglets
+(() => {
+  const $ = id => document.getElementById(id);
+  const TABS = {
+    parkings: { sign: "P", h1: "Parkings de Lille", sub: "Places libres en direct, d'après la Métropole Européenne de Lille",
+      foot: `Source : <a href="https://data.lillemetropole.fr/catalogue/dataset/disponibilite-parkings" target="_blank" rel="noopener">dataMEL, Disponibilité temps réel des parkings</a> (Licence Ouverte 2.0). La MEL rafraîchit ces données toutes les 5 minutes ; certains parkings n'ont pas encore de comptage.` },
+    velos: { sign: "V", h1: "V'Lille", sub: "Vélos disponibles et places libres, station par station",
+      foot: `Source : <a href="https://transport.data.gouv.fr/datasets/ilevia-vlille-disponibilite-en-temps-reel" target="_blank" rel="noopener">ilévia et MEL, V'Lille disponibilité en temps réel</a> (Licence Ouverte 2.0), mise à jour chaque minute. « HS » : station hors service.` }
+  };
+  function show(name) {
+    if (!TABS[name]) name = "parkings";
+    for (const k of Object.keys(TABS)) {
+      $("panel-" + k).hidden = k !== name;
+      $("tab-" + k).setAttribute("aria-selected", String(k === name));
+    }
+    $("psign").textContent = TABS[name].sign;
+    $("h1").textContent = TABS[name].h1;
+    $("sub").textContent = TABS[name].sub;
+    $("footer").innerHTML = TABS[name].foot;
+    document.title = (name === "velos" ? "V'Lille" : "Parkings de Lille") + " · Lille en direct";
+    try { history.replaceState(null, "", name === "velos" ? "#velos" : "#parkings"); } catch (e) {}
+    if (name === "velos") window.VLille.ensure();
+  }
+  document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+  show(location.hash === "#velos" ? "velos" : "parkings");
+})();
+</script>
+</body>
+</html>
